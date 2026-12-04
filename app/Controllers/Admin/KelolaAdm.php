@@ -22,13 +22,13 @@ class KelolaAdm extends BaseController
         $db = \Config\Database::connect();
 
         $sql = match ($peran) {
-            'admin'     => $db->table('admin')->select('id_admin AS id, nama, noHP AS no_hp, email, status'),
-            'kurir'     => $db->table('kurir')->select('id_kurir AS id, nama, no_hp, email, status'),
-            default     => $db->table('pelanggan')->select('id_pelanggan AS id, nama, no_hp, email, status'),
+            'admin' => $db->table('admin')->select('id_admin AS id, nama, noHP AS no_hp, email, status'),
+            'kurir' => $db->table('kurir')->select('id_kurir AS id, nama, no_hp, email, status'),
+            default => $db->table('pelanggan')->select('id_pelanggan AS id, nama, no_hp, email, status'),
         };
 
         return array_map(
-            static fn (array $b): array => $b + ['peran' => $peran],
+            static fn(array $b): array => $b + ['peran' => $peran],
             $sql->get()->getResultArray()
         );
     }
@@ -36,7 +36,7 @@ class KelolaAdm extends BaseController
     public function index()
     {
         $filter = (string) $this->request->getGet('peran');
-        if (! in_array($filter, self::PERAN, true)) {
+        if (!in_array($filter, self::PERAN, true)) {
             $filter = 'semua';
         }
         $q = trim((string) $this->request->getGet('q'));
@@ -44,8 +44,8 @@ class KelolaAdm extends BaseController
         $daftar = [];
         $jumlah = [];
         foreach (self::PERAN as $p) {
-            $semua       = $this->ambil($p);
-            $jumlah[$p]  = count($semua);
+            $semua = $this->ambil($p);
+            $jumlah[$p] = count($semua);
             if ($filter === 'semua' || $filter === $p) {
                 $daftar = array_merge($daftar, $semua);
             }
@@ -63,17 +63,19 @@ class KelolaAdm extends BaseController
         }
 
         $urut = ['admin' => 0, 'kurir' => 1, 'pelanggan' => 2];
-        usort($daftar, static fn (array $a, array $b): int =>
-            [$urut[$a['peran']], strtolower((string) $a['nama'])] <=> [$urut[$b['peran']], strtolower((string) $b['nama'])]
+        usort(
+            $daftar,
+            static fn(array $a, array $b): int =>
+                [$urut[$a['peran']], strtolower((string) $a['nama'])] <=> [$urut[$b['peran']], strtolower((string) $b['nama'])]
         );
 
         return view('admin/kelola_adm', [
             'daftar' => $daftar,
             'filter' => $filter,
-            'q'      => $q,
+            'q' => $q,
             'jumlah' => $jumlah,
             'idSaya' => $this->idSaya(),
-            'aktif'  => 'beranda',
+            'aktif' => 'beranda',
         ]);
     }
 
@@ -85,20 +87,20 @@ class KelolaAdm extends BaseController
     public function simpan()
     {
         $rules = [
-            'peran'    => 'required|in_list[admin,kurir]',
-            'nama'     => 'required|min_length[3]|max_length[100]',
-            'no_hp'    => 'required|numeric|min_length[10]|max_length[20]',
-            'email'    => 'required|valid_email|max_length[100]',
+            'peran' => 'required|in_list[admin,kurir]',
+            'nama' => 'required|min_length[3]|max_length[100]',
+            'no_hp' => 'required|numeric|min_length[10]|max_length[20]',
+            'email' => 'required|valid_email|max_length[100]',
             'password' => 'required|min_length[6]',
         ];
 
-        if (! $this->validate($rules)) {
+        if (!$this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
         $peran = (string) $this->request->getPost('peran');
-        $nama  = trim((string) $this->request->getPost('nama'));
-        $hp    = trim((string) $this->request->getPost('no_hp'));
+        $nama = trim((string) $this->request->getPost('nama'));
+        $hp = trim((string) $this->request->getPost('no_hp'));
         $email = trim((string) $this->request->getPost('email'));
         $sandi = password_hash((string) $this->request->getPost('password'), PASSWORD_DEFAULT);
 
@@ -106,8 +108,8 @@ class KelolaAdm extends BaseController
 
         // Email dan nomor telepon harus unik di semua peran
         $kolom = [
-            'admin'     => ['email', 'noHP'],
-            'kurir'     => ['email', 'no_hp'],
+            'admin' => ['email', 'noHP'],
+            'kurir' => ['email', 'no_hp'],
             'pelanggan' => ['email', 'no_hp'],
         ];
         foreach ($kolom as $tabel => [$kEmail, $kHp]) {
@@ -121,29 +123,84 @@ class KelolaAdm extends BaseController
 
         if ($peran === 'admin') {
             $db->table('admin')->insert([
-                'nama' => $nama, 'noHP' => $hp, 'email' => $email, 'password' => $sandi, 'status' => 'aktif',
+                'nama' => $nama,
+                'noHP' => $hp,
+                'email' => $email,
+                'password' => $sandi,
+                'status' => 'aktif',
             ]);
         } else {
             $db->table('kurir')->insert([
-                'nama' => $nama, 'no_hp' => $hp, 'email' => $email, 'password' => $sandi, 'status' => 'tersedia',
+                'nama' => $nama,
+                'no_hp' => $hp,
+                'email' => $email,
+                'password' => $sandi,
+                'status' => 'tersedia',
             ]);
         }
 
         return redirect()->to('/admin/kelola')->with('success', 'Akun ' . $peran . ' baru berhasil ditambahkan.');
     }
 
-    public function status(string $peran, int $id)
+    public function resetPassword(string $peran, int $id)
     {
-        if (! in_array($peran, self::PERAN, true)) {
+        if (!in_array($peran, self::PERAN, true)) {
             throw PageNotFoundException::forPageNotFound();
         }
 
-        $db    = \Config\Database::connect();
+        // Admin tidak bisa reset password dirinya sendiri via halaman ini
+        if ($peran === 'admin' && $id === $this->idSaya()) {
+            return redirect()->back()
+                ->with('errors', ['Gunakan menu Kata Sandi di halaman Akun kamu untuk mengubah password sendiri.']);
+        }
+
+        $rules = [
+            'password_baru' => 'required|min_length[6]',
+            'password_ulang' => 'required|matches[password_baru]',
+        ];
+
+        $pesan = [
+            'password_baru' => ['required' => 'Password baru wajib diisi.', 'min_length' => 'Password minimal 6 karakter.'],
+            'password_ulang' => ['required' => 'Konfirmasi password wajib diisi.', 'matches' => 'Konfirmasi password tidak cocok.'],
+        ];
+
+        if (!$this->validate($rules, $pesan)) {
+            return redirect()->back()->with('errors', $this->validator->getErrors());
+        }
+
+        $db = \Config\Database::connect();
         $tabel = self::TABEL[$peran];
         $kunci = self::KUNCI[$peran];
-        $akun  = $db->table($tabel)->where($kunci, $id)->get()->getRowArray();
 
-        if (! $akun) {
+        $akun = $db->table($tabel)->where($kunci, $id)->get()->getRowArray();
+
+        if (!$akun) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $db->table($tabel)->where($kunci, $id)->update([
+            'password' => password_hash(
+                (string) $this->request->getPost('password_baru'),
+                PASSWORD_DEFAULT
+            ),
+        ]);
+
+        return redirect()->to('/admin/kelola')
+            ->with('success', 'Kata sandi ' . $akun['nama'] . ' berhasil direset.');
+    }
+
+    public function status(string $peran, int $id)
+    {
+        if (!in_array($peran, self::PERAN, true)) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $db = \Config\Database::connect();
+        $tabel = self::TABEL[$peran];
+        $kunci = self::KUNCI[$peran];
+        $akun = $db->table($tabel)->where($kunci, $id)->get()->getRowArray();
+
+        if (!$akun) {
             throw PageNotFoundException::forPageNotFound();
         }
 

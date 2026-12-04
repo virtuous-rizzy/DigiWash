@@ -70,6 +70,8 @@ class RiwayatKrr extends BaseController
                     'alamat'         => (string) $alamat,
                     'waktu'          => $waktuFormatted,
                     'layanan'        => (string) ($rd['nama_layanan'] ?? 'Laundry Reguler'),
+                    'jenis_layanan'  => (string) ($rd['jenis_layanan'] ?? ''),
+                    'detail_satuan'  => (string) ($rd['detail_satuan'] ?? ''),
                     'berat'          => (float) ($rd['berat'] ?? 1.0),
                     'total'          => $total,
                     'metode'         => (string) ($rd['metode'] ?? 'Transfer Bank'),

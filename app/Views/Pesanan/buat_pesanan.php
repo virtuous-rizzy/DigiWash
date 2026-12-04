@@ -315,6 +315,18 @@
 
     <div class="form-area">
         <?php
+            $pesanError = session()->getFlashdata('error') ?? session()->getFlashdata('errors');
+            if (is_array($pesanError)) {
+                $pesanError = implode('<br>', $pesanError);
+            }
+        ?>
+        <?php if (!empty($pesanError)): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-radius:10px; font-size:13px; font-weight:600; margin-bottom:16px;">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i><?= esc($pesanError) ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        <?php endif; ?>
+        <?php
             $alamatUtama = (string) ($alamat ?? '');
             $alamatAlt   = (string) ($alamat_alternatif ?? '');
             // Pilih default: utama jika ada, alternatif jika utama kosong
@@ -393,7 +405,7 @@
                         <div class="satuan-price">Rp 35.000</div>
                         <div class="satuan-counter">
                             <button type="button" class="satuan-btn" onclick="updateSatuan('gaun',-1)">−</button>
-                            <span id="qty_gaun" class="satuan-qty">1</span>
+                            <span id="qty_gaun" class="satuan-qty">0</span>
                             <button type="button" class="satuan-btn" onclick="updateSatuan('gaun',1)">+</button>
                         </div>
                     </div>
@@ -457,7 +469,7 @@
 
                 <div class="subtotal-bar">
                     <span class="subtotal-label">Subtotal Item</span>
-                    <span class="subtotal-val" id="subtotal_items">Rp 35.000</span>
+                    <span class="subtotal-val" id="subtotal_items">Rp 0</span>
                 </div>
 
                 <input type="hidden" name="berat" value="1">
@@ -518,12 +530,12 @@
                     <div>
                         <div class="cost-label">Rincian Biaya</div>
                         <div class="cost-detail" id="text_calc">
-                            5 Kg x Rp <?= number_format((int) $harga_per_kg, 0, ',', '.') ?>
+                            <?= ($layanan === 'Satuan') ? 'Pilih minimal 1 item' : '5 Kg x Rp ' . number_format((int) $harga_per_kg, 0, ',', '.') ?>
                         </div>
                     </div>
-                    <div class="cost-total" id="text_total">Rp 35.000</div>
+                    <div class="cost-total" id="text_total"><?= ($layanan === 'Satuan') ? 'Rp 0' : 'Rp ' . number_format(5 * (int) $harga_per_kg, 0, ',', '.') ?></div>
                 </div>
-                <input type="hidden" id="total_harga" name="total_harga" value="35000">
+                <input type="hidden" id="total_harga" name="total_harga" value="<?= ($layanan === 'Satuan') ? '0' : (5 * (int) $harga_per_kg) ?>">
 
                 <!-- ── SUBMIT ── -->
                 <button type="submit" class="btn-submit">Lanjut Ke Ringkasan</button>
@@ -610,7 +622,7 @@
 <script>
     let isSatuan = <?= ($layanan === 'Satuan') ? 'true' : 'false' ?>;
     let itemsSatuan = {
-        jas: 0, jaket: 0, gaun: 1, sepatu: 0,
+        jas: 0, jaket: 0, gaun: 0, sepatu: 0,
         selimut: 0, tas: 0, kaos: 0, lainnya: 0
     };
     let hargaSatuan = {
@@ -641,9 +653,13 @@
     function hitungTotal() {
         if (isSatuan) {
             let total = 0;
-            for (let k in itemsSatuan) total += itemsSatuan[k] * hargaSatuan[k];
+            let totalQty = 0;
+            for (let k in itemsSatuan) {
+                total += itemsSatuan[k] * hargaSatuan[k];
+                totalQty += itemsSatuan[k];
+            }
 
-            document.getElementById('text_calc').innerText = 'Laundry Satuan';
+            document.getElementById('text_calc').innerText = totalQty > 0 ? totalQty + ' Item Dipilih' : 'Pilih minimal 1 item';
             document.getElementById('text_total').innerText = 'Rp ' + total.toLocaleString('id-ID');
             document.getElementById('total_harga').value = total;
             document.getElementById('detail_satuan').value = JSON.stringify(itemsSatuan);

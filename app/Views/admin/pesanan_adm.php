@@ -484,6 +484,43 @@ $bulanIndo = [
                 $totalHarga = $flat > 0 ? $flat : ($perKg * $beratVal);
             }
 
+            $isSatuan = (isset($p['jenis_layanan']) && strtolower((string)$p['jenis_layanan']) === 'satuan')
+                || stripos((string)$namaLayanan, 'satuan') !== false
+                || !empty($p['detail_satuan']);
+
+            $totalPcs = 0;
+            $rincianItem = [];
+            $namaItemMap = [
+                'jas'     => 'Jas Formal',
+                'jaket'   => 'Jaket',
+                'gaun'    => 'Gaun Pesta',
+                'sepatu'  => 'Sepatu',
+                'selimut' => 'Selimut',
+                'tas'     => 'Tas Ransel',
+                'kaos'    => 'Kaos Oblong',
+                'lainnya' => 'Lainnya',
+            ];
+
+            if (!empty($p['detail_satuan'])) {
+                $decoded = json_decode((string) $p['detail_satuan'], true);
+                if (is_array($decoded)) {
+                    foreach ($decoded as $itKey => $itVal) {
+                        $c = is_array($itVal) ? (int)($itVal['qty'] ?? $itVal['jumlah'] ?? 0) : (int)$itVal;
+                        if ($c > 0) {
+                            $totalPcs += $c;
+                            $lbl = $namaItemMap[$itKey] ?? ucfirst($itKey);
+                            $rincianItem[] = $lbl . ' x' . $c;
+                        }
+                    }
+                }
+            }
+            if ($totalPcs <= 0 && $beratVal > 0) {
+                $totalPcs = (int) round($beratVal);
+            }
+            if ($totalPcs <= 0) $totalPcs = 1;
+            $rincianTeks = !empty($rincianItem) ? implode(', ', $rincianItem) : '';
+            $satuanLabel = $isSatuan ? ($totalPcs . ' Pcs') : ($beratVal . ' Kg');
+
             // Siapkan data JSON lengkap untuk modal detail
             $dataJson = htmlspecialchars(json_encode([
                 'id_pesanan' => $idPsn,
@@ -492,6 +529,9 @@ $bulanIndo = [
                 'no_hp_pelanggan' => (string) ($p['no_hp_pelanggan'] ?? '-'),
                 'nama_layanan' => $namaLayanan,
                 'berat' => $beratVal,
+                'is_satuan' => $isSatuan,
+                'total_pcs' => $totalPcs,
+                'rincian_satuan' => $rincianTeks,
                 'total_harga' => number_format($totalHarga, 0, ',', '.'),
                 'tanggal_indo' => $tglIndo . ' • ' . $jamIndo,
                 'status_pesanan' => $stPesanan,
@@ -520,7 +560,7 @@ $bulanIndo = [
                         <div class="order-info">
                             <span class="order-cust-name"><?= $e($namaPlg) ?></span>
                             <span class="order-code-text"><?= $e($kodePesanan) ?></span>
-                            <span class="order-service-text"><?= $e($namaLayanan) ?> • <?= $beratVal ?> Kg</span>
+                            <span class="order-service-text"><?= $e($namaLayanan) ?> • <?= $e($satuanLabel) ?></span>
                             <span class="order-date-text">
                                 <i class="bi bi-calendar3"></i> <?= $tglIndo ?> • <?= $jamIndo ?>
                             </span>
@@ -622,7 +662,7 @@ $bulanIndo = [
                     <span class="text-dark fw-bold" id="detTanggal"></span>
                 </div>
                 <div class="d-flex justify-content-between py-1 border-bottom">
-                    <span class="text-muted">Layanan &amp; Berat</span>
+                    <span class="text-muted" id="detLabelLayanan">Layanan &amp; Berat</span>
                     <span class="text-dark fw-bold" id="detLayananBerat"></span>
                 </div>
                 <div class="d-flex justify-content-between py-1 border-bottom">
@@ -821,7 +861,17 @@ $bulanIndo = [
         document.getElementById('detNoHpPelanggan').textContent = data.no_hp_pelanggan;
         document.getElementById('detKodePesanan').textContent = data.kode_pesanan;
         document.getElementById('detTanggal').textContent = data.tanggal_indo;
-        document.getElementById('detLayananBerat').textContent = data.nama_layanan + ' • ' + data.berat + ' Kg';
+        if (data.is_satuan) {
+            document.getElementById('detLabelLayanan').textContent = 'Layanan & Jumlah';
+            var txtSatuan = data.nama_layanan + ' • ' + (data.total_pcs || 1) + ' Pcs';
+            if (data.rincian_satuan) {
+                txtSatuan += ' (' + data.rincian_satuan + ')';
+            }
+            document.getElementById('detLayananBerat').textContent = txtSatuan;
+        } else {
+            document.getElementById('detLabelLayanan').textContent = 'Layanan & Berat';
+            document.getElementById('detLayananBerat').textContent = data.nama_layanan + ' • ' + data.berat + ' Kg';
+        }
         document.getElementById('detTotalHarga').textContent = 'Rp ' + data.total_harga;
         document.getElementById('detAlamatAmbil').textContent = data.alamat_ambil;
         document.getElementById('detAlamatAntar').textContent = data.alamat_antar;

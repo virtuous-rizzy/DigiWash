@@ -341,7 +341,7 @@ $pesananTerbaru = (array) ($pesananTerbaru ?? []);
                 if ($itemCount <= 0 && (float) ($p['berat'] ?? 0) > 0) {
                     $itemCount = (int) round((float) $p['berat']);
                 }
-                $qtyText = ($itemCount > 0 ? $itemCount : 1) . ' item';
+                $qtyText = ($itemCount > 0 ? $itemCount : 1) . ' Pcs';
             } else {
                 $beratNum = (float) ($p['berat'] ?? 1.0);
                 $qtyText = (fmod($beratNum, 1.0) == 0.0 ? number_format($beratNum, 0) : number_format($beratNum, 1, ',', '.')) . ' Kg';

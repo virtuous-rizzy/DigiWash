@@ -24,7 +24,41 @@ class Pesanan extends BaseController
         'ShopeePay'    => '0856-xxxx-xxxx',
     ];
 
+    public const HARGA_SATUAN = [
+        'jas'     => 25000,
+        'jaket'   => 15000,
+        'gaun'    => 35000,
+        'sepatu'  => 10000,
+        'selimut' => 20000,
+        'tas'     => 18000,
+        'kaos'    => 8000,
+        'lainnya' => 12000,
+    ];
+
     private const DIR_BUKTI = 'uploads/bukti';
+
+    /**
+     * Hitung total harga item laundry satuan dan kembalikan [total, qty]
+     */
+    private function hitungDetailSatuan(string $detailSatuanJson): array
+    {
+        $items = json_decode($detailSatuanJson, true);
+        if (! is_array($items)) {
+            return ['total' => 0, 'qty' => 0];
+        }
+
+        $total = 0;
+        $qty   = 0;
+        foreach ($items as $item => $count) {
+            $c = max(0, (int) $count);
+            if ($c > 0 && isset(self::HARGA_SATUAN[$item])) {
+                $total += $c * self::HARGA_SATUAN[$item];
+                $qty   += $c;
+            }
+        }
+
+        return ['total' => $total, 'qty' => $qty];
+    }
 
     /**
      * Helper untuk mengambil ID Pelanggan yang aktif secara aman.
@@ -159,11 +193,32 @@ class Pesanan extends BaseController
      */
     public function ringkasan()
     {
-        $idLayanan = $this->request->getPost('id_layanan');
+        $idLayanan   = $this->request->getPost('id_layanan');
+        $layananNama = (string) ($this->request->getPost('layanan') ?? 'Reguler');
         if (! $idLayanan) {
             $layananModel = new LayananModel();
-            $ly = $layananModel->cariByIdOrNama($this->request->getPost('layanan'));
+            $ly = $layananModel->cariByIdOrNama($layananNama);
             $idLayanan = $ly ? $ly['id_layanan'] : 1;
+        }
+
+        $detailSatuan = (string) ($this->request->getPost('detail_satuan') ?? '');
+        $totalInput   = (float) ($this->request->getPost('total_harga') ?? 0);
+        $beratInput   = (float) ($this->request->getPost('berat') ?? 1.0);
+
+        $isSatuan = (stripos($layananNama, 'satuan') !== false || (int)$idLayanan === 3);
+
+        // Validasi Murni PHP: Cegah pesanan Rp 0 atau tanpa item
+        if ($isSatuan) {
+            $calc = $this->hitungDetailSatuan($detailSatuan);
+            if ($calc['qty'] <= 0 || $calc['total'] <= 0) {
+                return redirect()->back()->with('error', 'Silakan pilih minimal 1 item pakaian sebelum melanjutkan.');
+            }
+            $totalHarga = $calc['total'];
+        } else {
+            if ($beratInput <= 0 || $totalInput <= 0) {
+                return redirect()->back()->with('error', 'Berat cucian harus minimal 1 Kg.');
+            }
+            $totalHarga = $totalInput;
         }
 
         $tglPost = (string) ($this->request->getPost('tanggal_penjemputan') ?? $this->request->getPost('tanggal') ?? '');
@@ -177,13 +232,13 @@ class Pesanan extends BaseController
         $data = [
             'id_layanan'    => $idLayanan,
             'id_pesanan'    => 'PSN-' . date('Ymd') . '-001',
-            'layanan'       => $this->request->getPost('layanan'),
-            'berat'         => $this->request->getPost('berat'),
-            'total'         => $this->request->getPost('total_harga'),
+            'layanan'       => $layananNama,
+            'berat'         => $beratInput,
+            'total'         => $totalHarga,
             'alamat'        => $this->request->getPost('alamat'),
             'tanggal'       => $tanggalTampil,
             'catatan'       => $this->request->getPost('catatan'),
-            'detail_satuan' => $this->request->getPost('detail_satuan'),
+            'detail_satuan' => $detailSatuan,
         ];
 
         return view('Pesanan/ringkasan', $data);
@@ -211,11 +266,29 @@ class Pesanan extends BaseController
             $idLayanan = $ly ? (int) $ly['id_layanan'] : 1;
         }
 
-        $berat   = (float) ($this->request->getPost('berat') ?? 1.0);
-        $total   = (float) ($this->request->getPost('total') ?? 0);
-        $alamat  = (string) ($this->request->getPost('alamat') ?? '-');
-        $catatan = (string) ($this->request->getPost('catatan') ?? '');
-        $satuan  = (string) ($this->request->getPost('detail_satuan') ?? '');
+        $berat       = (float) ($this->request->getPost('berat') ?? 1.0);
+        $total       = (float) ($this->request->getPost('total') ?? 0);
+        $alamat      = (string) ($this->request->getPost('alamat') ?? '-');
+        $catatan     = (string) ($this->request->getPost('catatan') ?? '');
+        $satuan      = (string) ($this->request->getPost('detail_satuan') ?? '');
+        $namaLayanan = (string) ($this->request->getPost('layanan') ?? 'Reguler');
+
+        $isSatuan = (stripos($namaLayanan, 'satuan') !== false || (int)$idLayanan === 3);
+
+        // Validasi Sisi Server: Proteksi ketat sebelum insert database
+        if ($isSatuan) {
+            $calc = $this->hitungDetailSatuan($satuan);
+            if ($calc['qty'] <= 0 || $calc['total'] <= 0) {
+                return redirect()->to(base_url('pesanan/buat-pesanan?layanan=Satuan'))
+                    ->with('error', 'Pesanan tidak valid karena tidak ada item pakaian yang dipilih.');
+            }
+            $total = $calc['total'];
+        } else {
+            if ($berat <= 0 || $total <= 0) {
+                return redirect()->to(base_url('pesanan/buat-pesanan?layanan=' . urlencode($namaLayanan)))
+                    ->with('error', 'Pesanan tidak valid: berat dan total biaya harus lebih dari 0.');
+            }
+        }
 
         $idPesananDb    = null;
         $idPembayaranDb = null;

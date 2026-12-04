@@ -15,6 +15,25 @@ $metode   = (string) ($tugas['metode'] ?? 'Transfer');
 $fotoPlgUrl = url_foto_profil($tugas['foto_pelanggan'] ?? null);
 $inisialPlg = strtoupper(substr($namaPlg, 0, 1));
 
+$isSatuan = (isset($tugas['jenis_layanan']) && strtolower((string)$tugas['jenis_layanan']) === 'satuan')
+    || stripos($layanan, 'satuan') !== false
+    || !empty($tugas['detail_satuan']);
+
+$totalPcs = 0;
+if (!empty($tugas['detail_satuan'])) {
+    $decoded = json_decode((string)$tugas['detail_satuan'], true);
+    if (is_array($decoded)) {
+        foreach ($decoded as $itVal) {
+            $c = is_array($itVal) ? (int)($itVal['qty'] ?? $itVal['jumlah'] ?? 0) : (int)$itVal;
+            if ($c > 0) $totalPcs += $c;
+        }
+    }
+}
+if ($totalPcs <= 0 && $berat > 0) {
+    $totalPcs = (int)round($berat);
+}
+if ($totalPcs <= 0) $totalPcs = 1;
+
 // Format nomor WhatsApp (hapus karakter non-digit dan ganti awalan 0 ke 62)
 $noHpClean = preg_replace('/[^0-9]/', '', $noHpPlg);
 if (str_starts_with($noHpClean, '0')) {
@@ -548,8 +567,8 @@ $mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' . urlencode($alama
         <span class="rincian-val"><?= $e($layanan) ?></span>
     </div>
     <div class="rincian-row">
-        <span class="rincian-label">Estimasi Berat</span>
-        <span class="rincian-val"><?= $berat ?> KG</span>
+        <span class="rincian-label"><?= $isSatuan ? 'Jumlah Item' : 'Estimasi Berat' ?></span>
+        <span class="rincian-val"><?= $isSatuan ? ($totalPcs . ' Pcs') : ($berat . ' Kg') ?></span>
     </div>
     <div class="rincian-row">
         <span class="rincian-label">Metode Pembayaran</span>

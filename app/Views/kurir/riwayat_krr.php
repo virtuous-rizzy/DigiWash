@@ -558,9 +558,34 @@ $daftarRiwayat = $daftarRiwayat ?? [];
                         <i class="bi bi-geo-alt-fill text-danger"></i>
                         <span><?= $e((string) $r['alamat']) ?></span>
                     </div>
+                    <?php
+                    $isSatuanR = (isset($r['jenis_layanan']) && strtolower((string)$r['jenis_layanan']) === 'satuan')
+                        || stripos((string)($r['layanan'] ?? ''), 'satuan') !== false
+                        || !empty($r['detail_satuan']);
+                    $satuanTxt = '';
+                    if ($isSatuanR) {
+                        $pcsR = 0;
+                        if (!empty($r['detail_satuan'])) {
+                            $decR = json_decode((string)$r['detail_satuan'], true);
+                            if (is_array($decR)) {
+                                foreach ($decR as $vR) {
+                                    $cR = is_array($vR) ? (int)($vR['qty'] ?? $vR['jumlah'] ?? 0) : (int)$vR;
+                                    if ($cR > 0) $pcsR += $cR;
+                                }
+                            }
+                        }
+                        if ($pcsR <= 0 && (float)($r['berat'] ?? 0) > 0) {
+                            $pcsR = (int)round((float)$r['berat']);
+                        }
+                        if ($pcsR <= 0) $pcsR = 1;
+                        $satuanTxt = $pcsR . ' Pcs';
+                    } else {
+                        $satuanTxt = (float)($r['berat'] ?? 0) . ' Kg';
+                    }
+                    ?>
                     <div class="krr-detail-row">
                         <i class="bi bi-basket2-fill"></i>
-                        <span><?= $e((string) $r['layanan']) ?> (<?= (float) $r['berat'] ?> KG)</span>
+                        <span><?= $e((string) $r['layanan']) ?> (<?= $e($satuanTxt) ?>)</span>
                     </div>
                 </div>
                 <!-- Foto Profil Pelanggan -->

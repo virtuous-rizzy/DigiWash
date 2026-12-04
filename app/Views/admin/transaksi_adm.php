@@ -595,8 +595,51 @@ $totalSemua = (int) ($totalSemua ?? count($transaksi));
 
                         <div class="cust-details">
                             <div class="cust-name"><?= esc($namaPelanggan) ?></div>
+                            <?php
+                            $isSatuanTrx = (isset($t['jenis_layanan']) && strtolower((string)$t['jenis_layanan']) === 'satuan')
+                                || stripos($layananNama, 'satuan') !== false
+                                || !empty($t['detail_satuan']);
+
+                            $totalPcsTrx = 0;
+                            $rincianItemTrx = [];
+                            $namaItemMapTrx = [
+                                'jas'     => 'Jas Formal',
+                                'jaket'   => 'Jaket',
+                                'gaun'    => 'Gaun Pesta',
+                                'sepatu'  => 'Sepatu',
+                                'selimut' => 'Selimut',
+                                'tas'     => 'Tas Ransel',
+                                'kaos'    => 'Kaos Oblong',
+                                'lainnya' => 'Lainnya',
+                            ];
+
+                            if (!empty($t['detail_satuan'])) {
+                                $decodedTrx = json_decode((string) $t['detail_satuan'], true);
+                                if (is_array($decodedTrx)) {
+                                    foreach ($decodedTrx as $itKey => $itVal) {
+                                        $c = is_array($itVal) ? (int)($itVal['qty'] ?? $itVal['jumlah'] ?? 0) : (int)$itVal;
+                                        if ($c > 0) {
+                                            $totalPcsTrx += $c;
+                                            $lbl = $namaItemMapTrx[$itKey] ?? ucfirst($itKey);
+                                            $rincianItemTrx[] = $lbl . ' x' . $c;
+                                        }
+                                    }
+                                }
+                            }
+                            if ($totalPcsTrx <= 0 && $berat > 0) {
+                                $totalPcsTrx = (int) round($berat);
+                            }
+                            if ($totalPcsTrx <= 0) $totalPcsTrx = 1;
+                            ?>
                             <div class="cust-order-desc">
-                                <?= esc($layananNama) ?> - <?= number_format($berat, 0, ',', '.') ?> Kg
+                                <?php if ($isSatuanTrx): ?>
+                                    <?= esc($layananNama) ?> - <?= $totalPcsTrx ?> Pcs
+                                    <?php if (!empty($rincianItemTrx)): ?>
+                                        <span class="text-muted small">(<?= esc(implode(', ', $rincianItemTrx)) ?>)</span>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <?= esc($layananNama) ?> - <?= number_format($berat, 0, ',', '.') ?> Kg
+                                <?php endif; ?>
                             </div>
                             <div class="cust-meta-row">
                                 <span class="method-tag"><i class="bi bi-wallet2 me-1"></i><?= esc($metodeBayar) ?></span>

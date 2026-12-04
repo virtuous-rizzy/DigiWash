@@ -42,6 +42,7 @@ class PembayaranModel extends Model
                 'ps.status_pesanan',
                 'ps.alamat_pengambilan',
                 'ps.catatan',
+                'ps.detail_satuan',
                 'pl.id_pelanggan',
                 'pl.nama AS nama_pelanggan',
                 'pl.foto AS foto_pelanggan',

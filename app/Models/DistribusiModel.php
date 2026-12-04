@@ -149,6 +149,7 @@ class DistribusiModel extends Model
                 'd.id_distribusi',
                 'd.id_kurir',
                 'd.status_antar',
+                'p.detail_satuan',
             ])
             ->join('pelanggan pl',  'pl.id_pelanggan = p.id_pelanggan', 'left')
             ->join('layanan l',     'l.id_layanan    = p.id_layanan', 'left')
@@ -192,6 +193,7 @@ class DistribusiModel extends Model
                 'pb.status_bayar',
                 'pb.metode',
                 'pb.total_bayar',
+                'p.detail_satuan',
             ])
             ->join('distribusi d',  'd.id_pesanan = p.id_pesanan', 'left')
             ->join('pelanggan pl',  'pl.id_pelanggan = p.id_pelanggan', 'left')
